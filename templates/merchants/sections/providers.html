@@ -32,17 +32,17 @@
 
 {% if connections %}
   <div class="table-scroll">
-    <table class="account-table seller-provider-table">
+    <table class="account-table stack-table seller-provider-table">
       <thead><tr><th>Provider</th><th>Mode</th><th>Status</th><th>Account</th><th>Last verified</th><th>Actions</th></tr></thead>
       <tbody>
         {% for connection in connections %}
           <tr>
-            <td><strong>{{ connection.get_provider_display }}</strong>{% if connection.dashboard_config %}<small>{{ connection.dashboard_config.display_name }}</small>{% endif %}</td>
-            <td>{{ connection.environment }}</td>
-            <td><span class="state-pill">{{ connection.get_status_display }}</span>{% if connection.last_error_code %}<small class="mono">{{ connection.last_error_code }}</small>{% endif %}</td>
-            <td class="mono">{{ connection.metadata.display_hint|default:connection.external_account_id|default:'--' }}</td>
-            <td>{{ connection.last_verified_at|date:'M j, Y H:i'|default:'--' }}</td>
-            <td>
+            <td class="stack-title"><strong>{{ connection.get_provider_display }}</strong>{% if connection.dashboard_config %}<small>{{ connection.dashboard_config.display_name }}</small>{% endif %}</td>
+            <td data-label="Mode">{{ connection.environment }}</td>
+            <td data-label="Status"><span class="state-pill">{{ connection.get_status_display }}</span>{% if connection.last_error_code %}<small class="mono">{{ connection.last_error_code }}</small>{% endif %}</td>
+            <td data-label="Account" class="mono">{{ connection.metadata.display_hint|default:connection.external_account_id|default:'--' }}</td>
+            <td data-label="Last verified">{{ connection.last_verified_at|date:'M j, Y H:i'|default:'--' }}</td>
+            <td data-label="Actions">
               {% if can_connections and connection.status != 'revoked' %}
                 {% if connection.authorization_method == 'stripe_connect' %}
                   <form method="post" action="{% url 'seller_stripe_disconnect' merchant.slug connection.uuid %}">{% csrf_token %}<button type="submit" class="secondary">Disconnect</button></form>

@@ -1,0 +1,10 @@
+{% load foxpay_seller %}<p class="back-link"><a href="{% url 'seller_section' merchant.slug 'events' %}">← All deliveries</a></p>
+<div class="detail-head"><div><h2>{{ event.event_type }}</h2><p class="muted mono">{{ event.uuid }}</p></div><span class="pill {% if event.status == 'delivered' and not deliveries %}quiet{% else %}{{ event.status|status_tone }}{% endif %}">{% if event.status == 'delivered' and not deliveries %}Nothing to send to{% else %}{{ event.status|status_label }}{% endif %}</span></div>
+<p class="muted">Created {{ event.created_at|date:'M j, Y H:i' }} UTC. Fox Pay tries each endpoint up to {{ max_attempts }} times.</p>
+<div class="section-heading seller-subheading"><h2>Tries</h2></div>
+{% if deliveries %}<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>Endpoint</th><th>Response</th><th>Time</th><th>Next try</th></tr></thead><tbody>
+  {% for delivery in deliveries %}<tr><td class="stack-title"><strong>{{ delivery.endpoint.description|default:'Webhook' }}</strong><small class="mono">{{ delivery.endpoint.url }}</small></td><td data-label="Response">{% if delivery.status_code %}<span class="pill {% if delivery.status_code >= 200 and delivery.status_code < 300 %}good{% else %}bad{% endif %}">HTTP {{ delivery.status_code }}</span>{% else %}{{ delivery.error|default:'No response' }}{% endif %}</td><td data-label="Time">{{ delivery.created_at|date:'M j, Y H:i' }}</td><td data-label="Next try">{% if event.status == 'pending' and delivery.next_retry_at %}{{ delivery.next_retry_at|date:'M j, Y H:i' }}{% else %}--{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% elif event.status == 'pending' %}<p class="empty-state">Waiting for the first try.</p>{% else %}<p class="empty-state">No active endpoint wanted this event, so nothing was sent.</p>{% endif %}
+<div class="section-heading seller-subheading"><h2>Data</h2></div>
+<pre class="payload" tabindex="0">{{ payload }}</pre>
+<p class="muted">Checkout links and the payment's client secret are hidden here. Your endpoint receives them.</p>

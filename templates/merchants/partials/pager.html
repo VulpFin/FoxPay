@@ -1,0 +1,5 @@
+{% if page.paginator.count %}<nav class="pager" aria-label="Pages">
+  <span class="muted">{{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</span>
+  {% if page.has_previous %}<a class="button-link outline" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}" rel="prev">Newer</a>{% endif %}
+  {% if page.has_next %}<a class="button-link outline" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}" rel="next">Older</a>{% endif %}
+</nav>{% endif %}

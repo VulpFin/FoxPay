@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from apps.accounts.identity import fresh_tg11_mfa, linked_subject, tg11_mfa_step_up
 from tg11_auth.models import TG11IdentityLink
 
+from . import seller_pages
 from .agreements import agreement_snapshot
 from .merchant_applications import MerchantApplicationForm, create_merchant_application
 from .events import emit_event
@@ -56,40 +57,68 @@ def index(request):
     return render(request, "merchants/index.html", {"merchants": merchants, "signup_enabled": settings.FOXPAY_SELLER_SIGNUP_ENABLED})
 
 
-def _render_detail(request, slug, section="overview", one_time_secret=""):
+SECTION_CAPABILITIES = {
+    "overview": "view", "providers": "view", "payments": "view", "refunds": "view", "subscriptions": "view",
+    "disputes": "view", "reports": "view", "audit": "view", "customers": "customers", "keys": "keys",
+    "webhooks": "webhooks", "events": "webhooks", "members": "members", "settings": "settings",
+}
+QUERY_SECTIONS = {
+    "overview": seller_pages.overview_context,
+    "payments": seller_pages.payments_context,
+    "refunds": seller_pages.refunds_context,
+    "customers": seller_pages.customers_context,
+    "subscriptions": seller_pages.subscriptions_context,
+    "reports": seller_pages.reports_context,
+    "events": seller_pages.events_context,
+}
+
+
+def _seller_page(request, slug, section, build=None, template=None, one_time_secret=""):
+    """Check membership and role, then render one seller page with no caching."""
     if not linked_subject(request.user):
         return HttpResponseForbidden("A linked TG11 account is required.")
     merchant = get_object_or_404(member_merchants(request.user), slug=slug)
     membership = merchant_membership(request.user, merchant)
-    sections = {"overview", "providers", "payments", "disputes", "keys", "webhooks", "members", "settings", "audit"}
-    if section not in sections:
+    if section not in SECTION_CAPABILITIES:
         return HttpResponseBadRequest("Unknown seller section.")
-    if section == "keys" and not can_manage(membership, "keys"):
-        raise PermissionDenied
-    if section == "webhooks" and not can_manage(membership, "webhooks"):
-        raise PermissionDenied
-    if section == "members" and not can_manage(membership, "members"):
-        raise PermissionDenied
-    if section == "settings" and not can_manage(membership, "settings"):
+
+    def can(capability):
+        return can_manage(membership, capability)
+
+    if not can(SECTION_CAPABILITIES[section]):
         raise PermissionDenied
     context = {
         "merchant": merchant,
         "membership": membership,
         "section": section,
-        "section_template": f"merchants/sections/{section}.html",
+        "section_template": f"merchants/sections/{template or section}.html",
         "one_time_secret": one_time_secret,
-        "can_keys": can_manage(membership, "keys"),
-        "can_webhooks": can_manage(membership, "webhooks"),
-        "can_members": can_manage(membership, "members"),
-        "can_settings": can_manage(membership, "settings"),
-        "can_refunds": can_manage(membership, "refunds"),
-        "can_connections": can_manage(membership, "connections"),
+        "can_keys": can("keys"),
+        "can_webhooks": can("webhooks"),
+        "can_members": can("members"),
+        "can_settings": can("settings"),
+        "can_refunds": can("refunds"),
+        "can_connections": can("connections"),
+        "can_customers": can("customers"),
     }
-    if section == "overview":
-        context["payment_count"] = merchant.payment_intents.count()
-        context["dispute_count"] = merchant.disputes.count()
-        context["connection_count"] = merchant.provider_connections.filter(status="active").count()
-    elif section == "providers":
+    context.update(build(merchant, can))
+    response = render(request, "merchants/detail.html", context)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _render_detail(request, slug, section="overview", one_time_secret=""):
+    def build(merchant, can):
+        if section in QUERY_SECTIONS:
+            return QUERY_SECTIONS[section](merchant, request.GET, can)
+        return _setup_context(request, merchant, section)
+
+    return _seller_page(request, slug, section, build, one_time_secret=one_time_secret)
+
+
+def _setup_context(request, merchant, section):
+    context = {}
+    if section == "providers":
         from .nowpayments_connection import self_service_available
         from .paypal_partner import partner_available
         from .stripe_connect import connect_available
@@ -116,23 +145,8 @@ def _render_detail(request, slug, section="overview", one_time_secret=""):
         context["nowpayments_self_service_available"] = self_service_available()
         context["paypal_partner_test_available"] = partner_available("test")
         context["paypal_partner_live_available"] = partner_available("live")
-    elif section == "payments":
-        payments = list(
-            merchant.payment_intents.prefetch_related("attempts", "refunds").order_by("-created_at")[:100]
-        )
-        for payment in payments:
-            refunded = sum(item.amount for item in payment.refunds.all() if item.status == Refund.STATUS_SUCCEEDED)
-            reserved = sum(
-                item.amount
-                for item in payment.refunds.all()
-                if item.status not in {Refund.STATUS_FAILED, Refund.STATUS_CANCELED}
-            )
-            payment.dashboard_refunded_amount = refunded
-            payment.dashboard_refundable_amount = max(payment.amount - reserved, 0)
-            payment.dashboard_refund_key = secrets.token_urlsafe(24)
-        context["payments"] = payments
     elif section == "disputes":
-        context["disputes"] = merchant.disputes.select_related("payment_intent").order_by("-created_at")[:100]
+        context["disputes"] = merchant.disputes.select_related("payment_intent", "provider_config").order_by("-created_at")[:100]
     elif section == "keys":
         context["keys"] = merchant.api_keys.order_by("-created_at")[:100]
     elif section == "webhooks":
@@ -144,9 +158,7 @@ def _render_detail(request, slug, section="overview", one_time_secret=""):
         context["origins"] = merchant.allowed_return_origins.order_by("origin")
     elif section == "audit":
         context["audit_events"] = merchant.audit_logs.select_related("actor").order_by("-created_at")[:100]
-    response = render(request, "merchants/detail.html", context)
-    response["Cache-Control"] = "no-store"
-    return response
+    return context
 
 
 @login_required
@@ -154,6 +166,48 @@ def _render_detail(request, slug, section="overview", one_time_secret=""):
 @never_cache
 def detail(request, slug, section="overview"):
     return _render_detail(request, slug, section)
+
+
+@login_required
+@require_GET
+@never_cache
+def payment_detail(request, slug, public_id):
+    def build(merchant, can):
+        return {
+            **seller_pages.payment_detail_context(merchant, public_id, can),
+            "refund_key": secrets.token_urlsafe(24),
+        }
+
+    return _seller_page(request, slug, "payments", build, "payment_detail")
+
+
+@login_required
+@require_GET
+@never_cache
+def customer_detail(request, slug, customer_uuid):
+    return _seller_page(
+        request, slug, "customers",
+        lambda merchant, can: seller_pages.customer_detail_context(merchant, customer_uuid, request.GET), "customer_detail",
+    )
+
+
+@login_required
+@require_GET
+@never_cache
+def event_detail(request, slug, event_uuid):
+    return _seller_page(
+        request, slug, "events", lambda merchant, can: seller_pages.event_detail_context(merchant, event_uuid), "event_detail",
+    )
+
+
+@login_required
+@require_GET
+@never_cache
+def export_payments(request, slug):
+    merchant = _merchant_with_capability(request, slug, "exports")
+    can_customers = can_manage(merchant_membership(request.user, merchant), "customers")
+    _seller_audit(request, merchant, "payments.exported", "merchant", merchant.uuid)
+    return seller_pages.payments_csv(merchant, request.GET, can_customers=can_customers)
 
 
 def _merchant_with_capability(request, slug, capability):
@@ -187,7 +241,7 @@ def create_seller_refund(request, slug, public_id):
         amount = parse_major_units(request.POST.get("refund_amount", ""), intent.currency)
     except ValueError as exc:
         messages.error(request, f"No refund was made. {exc}")
-        return redirect("seller_section", slug=slug, section="payments")
+        return redirect("seller_payment", slug=slug, public_id=intent.public_id)
     from .services import APIError, create_refund
 
     try:
@@ -200,7 +254,7 @@ def create_seller_refund(request, slug, public_id):
         )
     except APIError as exc:
         messages.error(request, exc.message)
-        return redirect("seller_section", slug=slug, section="payments")
+        return redirect("seller_payment", slug=slug, public_id=intent.public_id)
     _seller_audit(
         request,
         merchant,
@@ -210,7 +264,7 @@ def create_seller_refund(request, slug, public_id):
         {"status": refund.status, "amount": refund.amount, "currency": refund.currency},
     )
     messages.success(request, f"Refund {refund.public_id} for {money(refund.amount, refund.currency)} is {refund.status}.")
-    return redirect("seller_section", slug=slug, section="payments")
+    return redirect("seller_payment", slug=slug, public_id=intent.public_id)
 
 
 @login_required

@@ -1,0 +1,52 @@
+{% load foxpay_money foxpay_seller %}<p class="back-link"><a href="{% url 'seller_section' merchant.slug 'payments' %}">← All payments</a></p>
+<div class="detail-head">
+  <div><h2>{{ payment.amount|money:payment.currency }}</h2><p class="muted">{{ payment.description|default:'No description' }}</p></div>
+  <div class="pill-row"><span class="pill {{ payment.status|status_tone }}">{{ payment.get_status_display }}</span>{% if payment.environment == 'test' %}<span class="pill quiet">Test</span>{% endif %}</div>
+</div>
+<dl class="seller-summary">
+  <div><dt>Payment ID</dt><dd class="mono">{{ payment.public_id }}</dd></div>
+  <div><dt>Order reference</dt><dd>{{ payment.reference|default:'--' }}</dd></div>
+  <div><dt>Created</dt><dd>{{ payment.created_at|date:'M j, Y H:i' }} UTC</dd></div>
+  <div><dt>Paid</dt><dd>{% if paid_at %}{{ paid_at|date:'M j, Y H:i' }} UTC{% elif is_settled %}Yes, time not recorded{% else %}Not yet{% endif %}</dd></div>
+  {% if paid_by %}<div><dt>Paid through</dt><dd>{{ paid_by|route_name }}</dd></div>{% endif %}
+  <div><dt>Refunded</dt><dd>{{ payment.dashboard_refunded_amount|money:payment.currency }}</dd></div>
+  {% if is_settled %}<div><dt>Left after refunds</dt><dd>{{ net_amount|money:payment.currency }}</dd></div>{% endif %}
+  {% if can_customers %}<div><dt>Customer</dt><dd>{% if payment.customer %}<a href="{% url 'seller_customer' merchant.slug payment.customer.uuid %}">{{ payment.customer }}</a>{% else %}--{% endif %}</dd></div>{% endif %}
+</dl>
+{% if show_refund_form %}<details class="provider-credential-panel"><summary>Refund this payment</summary>
+  <form method="post" action="{% url 'seller_create_refund' merchant.slug payment.public_id %}" class="seller-inline-form">{% csrf_token %}<input type="hidden" name="idempotency_key" value="{{ refund_key }}">
+    <label for="refund-amount">Refund ({{ payment.currency }})</label><input id="refund-amount" type="number" name="refund_amount" inputmode="decimal" min="{{ payment.currency|amount_step }}" step="{{ payment.currency|amount_step }}" max="{{ payment.dashboard_refundable_amount|major_units:payment.currency }}" value="{{ payment.dashboard_refundable_amount|major_units:payment.currency }}" required>
+    <label for="refund-reason">Reason</label><select id="refund-reason" name="reason"><option value="requested_by_customer">Customer request</option><option value="duplicate">Duplicate</option><option value="fraudulent">Fraudulent</option></select>
+    <button type="submit">Send refund</button></form>
+  <p class="muted">Up to {{ payment.dashboard_refundable_amount|money:payment.currency }} can be refunded. The money goes back through {{ paid_by|route_name }}.</p>
+</details>{% elif show_manual_refund %}<p class="flash">This was paid in crypto, so Fox Pay can't refund it. Send any refund by hand from your own wallet.</p>{% endif %}
+
+<div class="detail-columns">
+<section><div class="section-heading seller-subheading"><h2>Timeline</h2></div>
+<ol class="timeline">{% for item in timeline %}<li class="{{ item.tone }}"><strong>{{ item.label }}</strong><small>{{ item.at|date:'M j, Y H:i' }}</small></li>{% endfor %}</ol></section>
+<section><div class="section-heading seller-subheading"><h2>Ways to pay</h2></div>
+{% for attempt in attempts %}<div class="detail-card"><div class="detail-card-head"><strong>{{ attempt|route_name }}</strong><span class="pill {{ attempt.status|status_tone }}">{{ attempt.get_status_display }}</span></div>
+  <dl class="details"><div><dt>Method</dt><dd>{{ attempt.get_method_display }}</dd></div>
+  {% if attempt.provider_reference %}<div><dt>Provider's reference</dt><dd class="mono">{{ attempt.provider_reference }}</dd></div>{% endif %}
+  {% if attempt.failure_code %}<div><dt>Failure code</dt><dd class="mono">{{ attempt.failure_code }}</dd></div>{% endif %}
+  {% if attempt.crypto_invoice %}{% with invoice=attempt.crypto_invoice %}<div><dt>Coin</dt><dd>{{ invoice.asset }} on {{ invoice.network }}</dd></div>
+    {% if invoice.received_amount_decimal is not None %}<div><dt>Received</dt><dd class="mono">{{ invoice.received_amount_decimal.normalize }} {{ invoice.asset }}</dd></div>{% endif %}
+    {% if invoice.transaction_id %}<div><dt>Transaction</dt><dd class="mono">{{ invoice.transaction_id }}</dd></div>{% endif %}
+    <div><dt>Settlement</dt><dd>{{ invoice.settlement_state|status_label }}</dd></div>{% endwith %}{% endif %}</dl></div>
+{% empty %}<p class="empty-state">No provider was offered for this payment.</p>{% endfor %}</section>
+</div>
+
+{% if refunds %}<div class="section-heading seller-subheading"><h2>Refunds</h2></div>
+<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>Refund</th><th>Amount</th><th>Status</th><th>Reason</th><th>Created</th></tr></thead><tbody>
+  {% for refund in refunds %}<tr><td class="stack-title mono">{{ refund.public_id }}</td><td data-label="Amount">{{ refund.amount|money:refund.currency }}</td><td data-label="Status"><div><span class="pill {{ refund.status|status_tone }}">{{ refund.status|status_label }}</span>{% if refund.failure_code %}<small class="mono">{{ refund.failure_code }}</small>{% endif %}</div></td><td data-label="Reason">{{ refund.reason|status_label }}</td><td data-label="Created">{{ refund.created_at|date:'M j, Y H:i' }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+
+{% if disputes %}<div class="section-heading seller-subheading"><h2>Disputes</h2></div>{% include "merchants/partials/dispute_rows.html" with hide_payment=True %}{% endif %}
+
+{% if shop_details %}<div class="section-heading seller-subheading"><h2>Details from your shop</h2></div>
+<dl class="seller-summary">{% for key, value in shop_details %}<div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}
+
+{% if payment_events %}<div class="section-heading seller-subheading"><h2>Webhook events</h2></div>
+<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>Event</th><th>Status</th><th>Created</th></tr></thead><tbody>
+  {% for event in payment_events %}<tr><td class="stack-title"><a href="{% url 'seller_event' merchant.slug event.uuid %}">{{ event.event_type }}</a></td><td data-label="Status"><span class="pill {{ event.status|status_tone }}">{{ event.status|status_label }}</span></td><td data-label="Created">{{ event.created_at|date:'M j, Y H:i' }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}

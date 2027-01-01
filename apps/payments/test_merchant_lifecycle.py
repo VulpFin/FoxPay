@@ -99,11 +99,11 @@ class MerchantLifecycleTests(TestCase):
         self.assertEqual(self.client.get(reverse("seller_detail", args=["first"])).status_code, 200)
         self.assertEqual(self.client.get(reverse("seller_detail", args=["second"])).status_code, 404)
         expected = {
-            "owner": {"view", "settings", "connections", "routing", "members", "webhooks", "keys", "refunds", "closure"},
-            "administrator": {"view", "connections", "routing", "members", "webhooks"},
-            "finance": {"view", "refunds", "exports"},
+            "owner": {"view", "settings", "connections", "routing", "members", "webhooks", "keys", "refunds", "closure", "exports", "customers"},
+            "administrator": {"view", "connections", "routing", "members", "webhooks", "customers"},
+            "finance": {"view", "refunds", "exports", "customers"},
             "developer": {"view", "keys", "webhooks", "test_payments"},
-            "support": {"view"},
+            "support": {"view", "customers"},
             "viewer": {"view"},
         }
         self.assertEqual({role: set(caps) for role, caps in ROLE_CAPABILITIES.items()}, expected)
