@@ -1,0 +1,8 @@
+<div class="section-heading"><h2>Subscriptions</h2></div>
+<form method="get" class="filters" role="search">
+  <label class="filter-wide">Search<input type="search" name="q" value="{{ filters.q }}" maxlength="160" placeholder="Plan{% if can_customers %}, customer{% endif %} or provider's ID"></label>
+  <label>Status<select name="status"><option value="">Any</option>{% for value, label in subscription_statuses %}<option value="{{ value }}"{% if value == filters.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <div class="filter-actions"><button type="submit">Apply</button>{% if filtered %}<a href="{% url 'seller_section' merchant.slug 'subscriptions' %}">Clear</a>{% endif %}</div>
+</form>
+{% if page.paginator.count %}{% include "merchants/partials/subscription_rows.html" with rows=page %}{% include "merchants/partials/pager.html" %}<p class="muted">Your shop reports these to Fox Pay. Change or cancel one in your shop or with the provider.</p>
+{% elif filtered %}<p class="empty-state">No subscriptions match these filters.</p>{% else %}<p class="empty-state">No subscriptions. They appear here when your shop reports them to Fox Pay.</p>{% endif %}

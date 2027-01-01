@@ -8,7 +8,7 @@ FoxPay does not collect raw card data, hold seller funds, maintain payout balanc
 
 - TG11 Accounts sign-in and consumer payment dashboard.
 - Seller applications with pending review, immutable agreement acceptance, membership roles, and staff approval.
-- Separate seller dashboard for payments, refunds, disputes, API keys, webhooks, return origins, members, audit events, and provider health.
+- Separate seller dashboard for payments, refunds, customers, subscriptions, disputes, reports, API keys, webhooks and their deliveries, return origins, members, audit events, and provider health.
 - Multiple prioritized provider routes per merchant, method, and test/live environment.
 - Stripe Standard Connect OAuth with connected-account direct charges and Connect webhooks.
 - Square OAuth with encrypted access/refresh tokens, location selection, refresh locking, and seller-scoped webhooks.

@@ -1,21 +1,30 @@
 {% extends "payments/base.html" %}
 {% block title %}{{ merchant.name }} | Fox Pay{% endblock %}
-{% block content %}
+{% block content %}{% load static %}
 <section class="account-section">
   <p class="eyebrow">Seller account</p>
   <div class="account-heading"><h1>{{ merchant.name }}</h1><span class="state-pill">{{ merchant.get_status_display }}</span></div>
-  <nav class="account-tabs" aria-label="Seller sections">
-    <a href="{% url 'seller_detail' merchant.slug %}" {% if section == 'overview' %}aria-current="page"{% endif %}>Overview</a>
-    <a href="{% url 'seller_section' merchant.slug 'providers' %}" {% if section == 'providers' %}aria-current="page"{% endif %}>Providers</a>
-    <a href="{% url 'seller_section' merchant.slug 'payments' %}" {% if section == 'payments' %}aria-current="page"{% endif %}>Payments</a>
-    <a href="{% url 'seller_section' merchant.slug 'disputes' %}" {% if section == 'disputes' %}aria-current="page"{% endif %}>Disputes</a>
-    {% if can_keys %}<a href="{% url 'seller_section' merchant.slug 'keys' %}" {% if section == 'keys' %}aria-current="page"{% endif %}>API keys</a>{% endif %}
-    {% if can_webhooks %}<a href="{% url 'seller_section' merchant.slug 'webhooks' %}" {% if section == 'webhooks' %}aria-current="page"{% endif %}>Webhooks</a>{% endif %}
-    {% if can_members %}<a href="{% url 'seller_section' merchant.slug 'members' %}" {% if section == 'members' %}aria-current="page"{% endif %}>Members</a>{% endif %}
-    {% if can_settings %}<a href="{% url 'seller_section' merchant.slug 'settings' %}" {% if section == 'settings' %}aria-current="page"{% endif %}>Settings</a>{% endif %}
-    <a href="{% url 'seller_section' merchant.slug 'audit' %}" {% if section == 'audit' %}aria-current="page"{% endif %}>Activity</a>
-  </nav>
+  <div class="seller-nav">
+    <nav class="account-tabs" aria-label="Sales">
+      <a href="{% url 'seller_detail' merchant.slug %}"{% if section == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+      <a href="{% url 'seller_section' merchant.slug 'payments' %}"{% if section == 'payments' %} aria-current="page"{% endif %}>Payments</a>
+      <a href="{% url 'seller_section' merchant.slug 'refunds' %}"{% if section == 'refunds' %} aria-current="page"{% endif %}>Refunds</a>
+      {% if can_customers %}<a href="{% url 'seller_section' merchant.slug 'customers' %}"{% if section == 'customers' %} aria-current="page"{% endif %}>Customers</a>{% endif %}
+      <a href="{% url 'seller_section' merchant.slug 'subscriptions' %}"{% if section == 'subscriptions' %} aria-current="page"{% endif %}>Subscriptions</a>
+      <a href="{% url 'seller_section' merchant.slug 'disputes' %}"{% if section == 'disputes' %} aria-current="page"{% endif %}>Disputes</a>
+      <a href="{% url 'seller_section' merchant.slug 'reports' %}"{% if section == 'reports' %} aria-current="page"{% endif %}>Reports</a>
+    </nav>
+    <nav class="account-tabs seller-nav-setup" aria-label="Account setup">
+      <a href="{% url 'seller_section' merchant.slug 'providers' %}"{% if section == 'providers' %} aria-current="page"{% endif %}>Providers</a>
+      {% if can_keys %}<a href="{% url 'seller_section' merchant.slug 'keys' %}"{% if section == 'keys' %} aria-current="page"{% endif %}>API keys</a>{% endif %}
+      {% if can_webhooks %}<a href="{% url 'seller_section' merchant.slug 'webhooks' %}"{% if section == 'webhooks' or section == 'events' %} aria-current="page"{% endif %}>Webhooks</a>{% endif %}
+      {% if can_members %}<a href="{% url 'seller_section' merchant.slug 'members' %}"{% if section == 'members' %} aria-current="page"{% endif %}>Members</a>{% endif %}
+      {% if can_settings %}<a href="{% url 'seller_section' merchant.slug 'settings' %}"{% if section == 'settings' %} aria-current="page"{% endif %}>Settings</a>{% endif %}
+      <a href="{% url 'seller_section' merchant.slug 'audit' %}"{% if section == 'audit' %} aria-current="page"{% endif %}>Activity</a>
+    </nav>
+  </div>
   {% if one_time_secret %}<div class="flash one-time-secret" role="status"><strong>Shown once</strong><code class="mono">{{ one_time_secret }}</code></div>{% endif %}
   {% include section_template %}
 </section>
+<script src="{% static 'foxpay/seller.js' %}" defer></script>
 {% endblock %}

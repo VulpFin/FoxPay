@@ -1,9 +1,22 @@
-<div class="metrics">
-  <div><span>Routing</span><strong>{% if not merchant.routing_enabled %}Killed{% elif merchant.temporarily_restricted_until %}Restricted{% elif merchant.live_payments_enabled and merchant.status == 'active' %}Live{% else %}Test only{% endif %}</strong></div>
-  <div><span>Payments</span><strong>{{ payment_count }}</strong></div>
-  <div><span>Active connections</span><strong>{{ connection_count }}</strong></div>
-</div>
+{% load foxpay_money %}<div class="section-heading overview-head"><h2>Last 30 days</h2>{% include "merchants/partials/mode_switch.html" with keep="" %}</div>
+{% for total in totals %}<div class="metrics metrics-four">
+  <div><span>Taken{% if totals|length > 1 %} ({{ total.currency }}){% endif %}</span><strong>{{ total.taken|money:total.currency }}</strong></div>
+  <div><span>Refunded</span><strong>{{ total.refunded|money:total.currency }}</strong></div>
+  <div><span>After refunds</span><strong>{{ total.net|money:total.currency }}</strong></div>
+  <div><span>Paid payments</span><strong>{{ total.count }}</strong></div>
+</div>{% empty %}<p class="empty-state">No {{ environment }} payments were paid in the last 30 days.</p>{% endfor %}
 {% if merchant.status == 'pending' %}<p>Application submitted. Staff review is required before live payment routing can be enabled.</p>{% endif %}
 {% if merchant.suspension_reason %}<p class="flash">Routing notice: {{ merchant.suspension_reason }}</p>{% endif %}
 {% if merchant.temporary_restriction_reason %}<p class="flash">Routing is temporarily restricted while FoxPay reviews unusual checkout activity.</p>{% endif %}
-<dl class="seller-summary"><div><dt>Your role</dt><dd>{{ membership.get_role_display }}</dd></div><div><dt>Legal name</dt><dd>{{ merchant.legal_name|default:'--' }}</dd></div><div><dt>Country</dt><dd>{{ merchant.country|default:'--' }}</dd></div><div><dt>Open disputes</dt><dd>{{ dispute_count }}</dd></div></dl>
+{% if dispute_count or pending_refund_count or failed_event_count %}<div class="section-heading seller-subheading"><h2>Needs a look</h2></div>
+<ul class="attention">
+  {% if dispute_count %}<li><a href="{% url 'seller_section' merchant.slug 'disputes' %}">{{ dispute_count }} open dispute{{ dispute_count|pluralize }}</a>{% if next_dispute %}<small>Next evidence due {{ next_dispute.evidence_due_at|date:'M j, Y H:i' }} UTC</small>{% endif %}</li>{% endif %}
+  {% if pending_refund_count %}<li><a href="{% url 'seller_section' merchant.slug 'refunds' %}?status=pending&amp;mode={{ environment }}">{{ pending_refund_count }} pending refund{{ pending_refund_count|pluralize }}</a><small>Waiting for the provider to confirm</small></li>{% endif %}
+  {% if failed_event_count %}<li><a href="{% url 'seller_section' merchant.slug 'events' %}?status=failed">{{ failed_event_count }} webhook event{{ failed_event_count|pluralize }} never delivered</a><small>In the last 30 days, live and test</small></li>{% endif %}
+</ul>{% endif %}
+<div class="section-heading seller-subheading"><h2>Latest payments</h2>{% if payment_count %}<a href="{% url 'seller_section' merchant.slug 'payments' %}?mode={{ environment }}">See all {{ payment_count }}</a>{% endif %}</div>
+{% if recent_payments %}{% include "merchants/partials/payment_rows.html" with rows=recent_payments %}{% else %}<p class="empty-state">No {{ environment }} payments yet.</p>{% endif %}
+<dl class="seller-summary">
+  <div><dt>Routing</dt><dd>{% if not merchant.routing_enabled %}Killed{% elif merchant.temporarily_restricted_until %}Restricted{% elif merchant.live_payments_enabled and merchant.status == 'active' %}Live{% else %}Test only{% endif %}</dd></div>
+  <div><dt>Active connections ({{ environment }})</dt><dd><a href="{% url 'seller_section' merchant.slug 'providers' %}">{{ connection_count }}</a></dd></div>
+  <div><dt>Your role</dt><dd>{{ membership.get_role_display }}</dd></div><div><dt>Legal name</dt><dd>{{ merchant.legal_name|default:'--' }}</dd></div><div><dt>Country</dt><dd>{{ merchant.country|default:'--' }}</dd></div></dl>

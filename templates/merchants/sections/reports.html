@@ -1,0 +1,27 @@
+{% load foxpay_money %}<div class="section-heading overview-head"><h2>Reports</h2>{% include "merchants/partials/mode_switch.html" %}</div>
+<div class="report-controls">
+  <div class="segments" role="group" aria-label="Period">{% for value, label in ranges %}<a href="?mode={{ environment }}&amp;days={{ value }}{% if currency %}&amp;currency={{ currency }}{% endif %}"{% if value == days %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+  {% if currencies|length > 1 %}<div class="segments" role="group" aria-label="Currency">{% for value in currencies %}<a href="?mode={{ environment }}&amp;days={{ days }}&amp;currency={{ value }}"{% if value == currency %} aria-current="true"{% endif %}>{{ value }}</a>{% endfor %}</div>{% endif %}
+</div>
+{% if total %}<div class="metrics metrics-four">
+  <div><span>Taken</span><strong>{{ total.taken|money:currency }}</strong></div>
+  <div><span>Refunded</span><strong>{{ total.refunded|money:currency }}</strong></div>
+  <div><span>After refunds</span><strong>{{ total.net|money:currency }}</strong></div>
+  <div><span>Paid payments</span><strong>{{ total.count }}</strong></div>
+</div>
+<p class="muted">Since {{ range_start|date:'M j, Y' }}, in UTC. Provider fees aren't taken off, because Fox Pay doesn't record them. Your payouts are in each provider's own dashboard.</p>
+<figure class="bar-chart"><figcaption>Taken per {{ unit }} ({{ currency }})</figcaption>
+  <div class="bar-peak"><span>{{ peak|money:currency }}</span></div>
+  <ol class="bars">{% for bar in bars %}<li tabindex="0" aria-label="{{ bar.day|date:'M j, Y' }}: {{ bar.taken|money:currency }} taken, {{ bar.refunded|money:currency }} refunded"><span class="bar" style="height:{{ bar.height|stringformat:'.1f' }}%"></span><span class="bar-tip"><strong>{{ bar.taken|money:currency }}</strong>{% if unit == 'month' %}{{ bar.day|date:'F Y' }}{% elif unit == 'week' %}Week of {{ bar.day|date:'M j' }}{% else %}{{ bar.day|date:'M j' }}{% endif %}</span></li>{% endfor %}</ol>
+  <div class="bar-labels" aria-hidden="true">{% for bar in bars %}{% if bar.show_label %}<span>{% if unit == 'month' %}{{ bar.day|date:'M Y' }}{% else %}{{ bar.day|date:'M j' }}{% endif %}</span>{% endif %}{% endfor %}</div>
+</figure>
+<div class="section-heading seller-subheading"><h2>By provider</h2></div>
+<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>Provider</th><th>Paid payments</th><th>Taken</th><th>Refunded</th><th>After refunds</th></tr></thead><tbody>
+  {% for row in providers %}<tr><td class="stack-title"><strong>{{ row.name }}</strong></td><td data-label="Paid payments">{{ row.count }}</td><td data-label="Taken">{{ row.taken|money:currency }}</td><td data-label="Refunded">{{ row.refunded|money:currency }}</td><td data-label="After refunds">{{ row.net|money:currency }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="section-heading seller-subheading"><h2>By {{ unit }}</h2></div>
+<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>{{ unit|capfirst }}</th><th>Paid payments</th><th>Taken</th><th>Refunded</th><th>After refunds</th></tr></thead><tbody>
+  {% for bar in active_bars %}<tr><td class="stack-title"><strong>{% if unit == 'month' %}{{ bar.day|date:'F Y' }}{% elif unit == 'week' %}Week of {{ bar.day|date:'M j, Y' }}{% else %}{{ bar.day|date:'M j, Y' }}{% endif %}</strong></td><td data-label="Paid payments">{{ bar.count }}</td><td data-label="Taken">{{ bar.taken|money:currency }}</td><td data-label="Refunded">{{ bar.refunded|money:currency }}</td><td data-label="After refunds">{{ bar.net|money:currency }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="muted">A refund counts on the day it went through, so a quiet {{ unit }} can go below zero.</p>
+{% else %}<p class="empty-state">No {{ environment }} payments were paid in this period.</p>{% endif %}

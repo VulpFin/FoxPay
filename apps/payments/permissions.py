@@ -8,11 +8,11 @@ from .models import Merchant, MerchantMembership
 
 
 ROLE_CAPABILITIES = {
-    MerchantMembership.ROLE_OWNER: frozenset({"view", "settings", "connections", "routing", "members", "webhooks", "keys", "refunds", "closure"}),
-    MerchantMembership.ROLE_ADMIN: frozenset({"view", "connections", "routing", "members", "webhooks"}),
-    MerchantMembership.ROLE_FINANCE: frozenset({"view", "refunds", "exports"}),
+    MerchantMembership.ROLE_OWNER: frozenset({"view", "settings", "connections", "routing", "members", "webhooks", "keys", "refunds", "closure", "exports", "customers"}),
+    MerchantMembership.ROLE_ADMIN: frozenset({"view", "connections", "routing", "members", "webhooks", "customers"}),
+    MerchantMembership.ROLE_FINANCE: frozenset({"view", "refunds", "exports", "customers"}),
     MerchantMembership.ROLE_DEVELOPER: frozenset({"view", "keys", "webhooks", "test_payments"}),
-    MerchantMembership.ROLE_SUPPORT: frozenset({"view"}),
+    MerchantMembership.ROLE_SUPPORT: frozenset({"view", "customers"}),
     MerchantMembership.ROLE_VIEWER: frozenset({"view"}),
 }
 

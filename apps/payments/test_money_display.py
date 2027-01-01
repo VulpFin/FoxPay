@@ -59,14 +59,17 @@ class SellerAmountTests(TestCase):
         return create, response
 
     def test_payments_page_shows_money_and_a_refund_field_in_the_same_unit(self):
-        self.intent(12879, "USD")
-        self.intent(500, "JPY")
+        intents = [self.intent(12879, "USD"), self.intent(500, "JPY")]
         response = self.client.get(self.url)
-        for text in ["<td>$128.79</td>", "<td>$0.00</td>", "<td>\u00a5500</td>", "<td>\u00a50</td>", "Refund (USD)", "Refund (JPY)"]:
+        for text in [">$128.79</td>", ">$0.00</td>", ">\u00a5500</td>", ">\u00a50</td>"]:
             self.assertContains(response, text)
         self.assertNotContains(response, "12879")
-        self.assertContains(response, 'min="0.01" step="0.01" max="128.79" value="128.79"')
-        self.assertContains(response, 'min="1" step="1" max="500" value="500"')
+        fields = ['min="0.01" step="0.01" max="128.79" value="128.79"', 'min="1" step="1" max="500" value="500"']
+        for intent, field in zip(intents, fields):
+            intent.attempts.create(method="card", provider="mock", status="succeeded", amount=intent.amount, currency=intent.currency)
+            page = self.client.get(reverse("seller_payment", args=["seller", intent.public_id]))
+            self.assertContains(page, f"Refund ({intent.currency})")
+            self.assertContains(page, field)
 
     def test_typed_refund_reaches_the_service_in_minor_units(self):
         for currency, typed, expected in [("USD", "1.50", 150), ("JPY", "150", 150)]:

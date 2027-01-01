@@ -1,0 +1,11 @@
+{% load foxpay_seller %}<p class="back-link"><a href="{% url 'seller_section' merchant.slug 'webhooks' %}">← Webhook endpoints</a></p>
+<div class="section-heading"><h2>Webhook deliveries</h2></div>
+<form method="get" class="filters" role="search">
+  <label class="filter-wide">Search<input type="search" name="q" value="{{ filters.q }}" maxlength="160" placeholder="Event type or full payment ID"></label>
+  <label>Status<select name="status"><option value="">Any</option>{% for value, label in event_statuses %}<option value="{{ value }}"{% if value == filters.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <div class="filter-actions"><button type="submit">Apply</button>{% if filtered %}<a href="{% url 'seller_section' merchant.slug 'events' %}">Clear</a>{% endif %}</div>
+</form>
+{% if page.paginator.count %}<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>Event</th><th>Status</th><th>Tries</th><th>Last try</th><th>Created</th></tr></thead><tbody>
+  {% for event in page %}<tr><td class="stack-title"><a href="{% url 'seller_event' merchant.slug event.uuid %}"><strong>{{ event.event_type }}</strong></a>{% if event.payload.id %}<small class="mono">{{ event.payload.id }}</small>{% endif %}</td><td data-label="Status">{% if event.status == 'delivered' and not event.attempt_count %}<span class="pill quiet">Nothing to send to</span>{% else %}<span class="pill {{ event.status|status_tone }}">{{ event.status|status_label }}</span>{% endif %}</td><td data-label="Tries">{{ event.attempt_count }}</td><td data-label="Last try">{{ event.last_attempt_at|date:'M j, Y H:i'|default:'--' }}</td><td data-label="Created">{{ event.created_at|date:'M j, Y H:i' }}</td></tr>{% endfor %}
+</tbody></table></div>{% include "merchants/partials/pager.html" %}
+{% elif filtered %}<p class="empty-state">No events match these filters.</p>{% else %}<p class="empty-state">No webhook events yet.</p>{% endif %}
