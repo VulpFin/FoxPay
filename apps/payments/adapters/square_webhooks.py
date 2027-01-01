@@ -31,7 +31,9 @@ def _text(value, limit=160):
 
 
 def _square_merchant_id(config):
-    if config.connection_id:
+    # Only OAuth connections record the seller's Square ID on the connection.
+    # Operator-configured (legacy) routes keep it in the route settings.
+    if config.connection_id and config.connection.authorization_method == "square_oauth":
         return config.connection.external_account_id
     return config.settings.get("square_merchant_id", "")
 

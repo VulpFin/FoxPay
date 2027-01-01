@@ -601,6 +601,51 @@ class RefundAndAbuseTests(TestCase):
         self.assertIsNone(update)
         self.assertEqual(error, "payment_details_mismatch")
 
+    def test_migrated_legacy_square_payment_uses_configured_merchant_id(self):
+        # Migration 0011 gave operator-configured routes a connection that has
+        # no Square ID on it, so the ID still has to come from the settings.
+        connection = MerchantProviderConnection.objects.create(
+            merchant=self.merchant,
+            provider="square",
+            environment="test",
+            status=MerchantProviderConnection.STATUS_ACTIVE,
+            authorization_method="legacy_config",
+        )
+        config = ProviderConfig.objects.create(
+            merchant=self.merchant,
+            connection=connection,
+            kind=ProviderConfig.KIND_CARD,
+            provider="square-migrated",
+            adapter="square",
+            environment="test",
+            settings={"location_id": "LOCATION", "square_merchant_id": "legacy-owner"},
+        )
+        intent, attempt = self.intent_with_attempt(
+            config=config,
+            provider=config.provider,
+            metadata={"square_order_id": "order-migrated", "square_location_id": "LOCATION"},
+        )
+        event = {
+            "event_id": "square-migrated",
+            "type": "payment.updated",
+            "merchant_id": "legacy-owner",
+            "data": {"type": "payment", "object": {"payment": {
+                "id": "payment-migrated",
+                "order_id": "order-migrated",
+                "location_id": "LOCATION",
+                "status": "COMPLETED",
+                "total_money": {"amount": intent.amount, "currency": intent.currency},
+            }}},
+        }
+        update, error = square_payment_update(config, event)
+        self.assertEqual(error, "")
+        self.assertEqual(update["status"], "succeeded")
+        self.assertEqual(update["foxpay_attempt_id"], str(attempt.id))
+
+        update, error = square_payment_update(config, {**event, "merchant_id": "someone-else"})
+        self.assertIsNone(update)
+        self.assertEqual(error, "payment_details_mismatch")
+
     def test_legacy_square_reconciliation_uses_configured_merchant_id(self):
         config = ProviderConfig.objects.create(
             merchant=self.merchant,
