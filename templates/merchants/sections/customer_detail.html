@@ -1,0 +1,11 @@
+{% load foxpay_money foxpay_seller %}<p class="back-link"><a href="{% url 'seller_section' merchant.slug 'customers' %}">← All customers</a></p>
+<div class="detail-head"><div><h2>{{ customer.name|default:customer.email|default:customer.external_id|default:'Unnamed customer' }}</h2><p class="muted">{{ customer.email|default:'No email' }}</p></div></div>
+<dl class="seller-summary">
+  {% for total in totals %}<div><dt>Spent{% if total.environment == 'test' %} (test){% endif %}, after refunds</dt><dd><strong>{{ total.net|money:total.currency }}</strong> in {{ total.count }} payment{{ total.count|pluralize }}</dd></div>{% empty %}<div><dt>Spent</dt><dd>Nothing paid yet</dd></div>{% endfor %}
+  <div><dt>Your customer ID</dt><dd class="mono">{{ customer.external_id|default:'--' }}</dd></div>
+  <div><dt>TG11 account</dt><dd>{% if customer.tg11_user_uuid %}Linked{% else %}Not linked{% endif %}</dd></div>
+  <div><dt>Added</dt><dd>{{ customer.created_at|date:'M j, Y' }}</dd></div>
+</dl>
+{% if subscriptions %}<div class="section-heading seller-subheading"><h2>Subscriptions</h2></div>{% include "merchants/partials/subscription_rows.html" with rows=subscriptions hide_customer=True %}{% endif %}
+<div class="section-heading seller-subheading"><h2>Payments</h2></div>
+{% if page.paginator.count %}{% include "merchants/partials/payment_rows.html" with rows=page %}{% include "merchants/partials/pager.html" %}{% else %}<p class="empty-state">No payments.</p>{% endif %}

@@ -1,0 +1,9 @@
+<div class="section-heading"><h2>Customers</h2></div>
+<form method="get" class="filters" role="search">
+  <label class="filter-wide">Search<input type="search" name="q" value="{{ filters.q }}" maxlength="160" placeholder="Name, email or your customer ID"></label>
+  <div class="filter-actions"><button type="submit">Apply</button>{% if filtered %}<a href="{% url 'seller_section' merchant.slug 'customers' %}">Clear</a>{% endif %}</div>
+</form>
+{% if page.paginator.count %}<div class="table-scroll"><table class="account-table stack-table"><thead><tr><th>Customer</th><th>Your ID</th><th>Paid payments</th><th>Last checkout</th><th>Added</th></tr></thead><tbody>
+  {% for customer in page %}<tr><td class="stack-title"><a href="{% url 'seller_customer' merchant.slug customer.uuid %}"><strong>{{ customer.name|default:customer.email|default:customer.external_id|default:'Unnamed customer' }}</strong></a>{% if customer.name and customer.email %}<small>{{ customer.email }}</small>{% endif %}</td><td data-label="Your ID" class="mono">{{ customer.external_id|default:'--' }}</td><td data-label="Paid payments">{{ customer.paid_count }}</td><td data-label="Last checkout">{{ customer.last_payment_at|date:'M j, Y'|default:'--' }}</td><td data-label="Added">{{ customer.created_at|date:'M j, Y' }}</td></tr>{% endfor %}
+</tbody></table></div>{% include "merchants/partials/pager.html" %}
+{% elif filtered %}<p class="empty-state">No customers match this search.</p>{% else %}<p class="empty-state">No customers yet. They appear here when your shop sends customer details with a payment.</p>{% endif %}

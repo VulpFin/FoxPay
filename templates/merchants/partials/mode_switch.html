@@ -1,0 +1,1 @@
+<div class="segments" role="group" aria-label="Mode">{% for value, label in environments %}<a href="?mode={{ value }}{{ keep }}"{% if value == environment %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
