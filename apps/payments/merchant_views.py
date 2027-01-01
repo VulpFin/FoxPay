@@ -22,6 +22,7 @@ from .merchant_applications import MerchantApplicationForm, create_merchant_appl
 from .events import emit_event
 from .models import APIKey, AuditLog, Dispute, Merchant, MerchantAllowedReturnOrigin, MerchantWebhookEndpoint, MerchantWebhookAttempt, MerchantMembership, PaymentIntent, Refund
 from .permissions import can_manage, member_merchants, merchant_membership, routing_block_reason
+from .templatetags.foxpay_money import money, parse_major_units
 from .safe_urls import UnsafeURL, parsed_public_url, resolve_public_target, return_origin
 
 
@@ -181,9 +182,12 @@ def create_seller_refund(request, slug, public_id):
     merchant = _merchant_with_capability(request, slug, "refunds")
     intent = get_object_or_404(PaymentIntent, merchant=merchant, public_id=public_id)
     try:
-        amount = int(request.POST.get("amount", ""))
-    except (TypeError, ValueError):
-        return HttpResponseBadRequest("Enter a valid refund amount.")
+        # Typed in dollars, not cents. The field was renamed from "amount" when the
+        # unit changed, so a page left open from before is refused, not misread.
+        amount = parse_major_units(request.POST.get("refund_amount", ""), intent.currency)
+    except ValueError as exc:
+        messages.error(request, f"No refund was made. {exc}")
+        return redirect("seller_section", slug=slug, section="payments")
     from .services import APIError, create_refund
 
     try:
@@ -205,7 +209,7 @@ def create_seller_refund(request, slug, public_id):
         refund.public_id,
         {"status": refund.status, "amount": refund.amount, "currency": refund.currency},
     )
-    messages.success(request, f"Refund {refund.public_id} is {refund.status}.")
+    messages.success(request, f"Refund {refund.public_id} for {money(refund.amount, refund.currency)} is {refund.status}.")
     return redirect("seller_section", slug=slug, section="payments")
 
 

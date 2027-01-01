@@ -31,6 +31,22 @@ from .models import (
     WebhookDelivery,
 )
 
+from .templatetags.foxpay_money import money
+
+
+class MoneyAdminMixin:
+    """Show stored minor units as money, and say so where staff can type them."""
+
+    @admin.display(description="Amount", ordering="amount")
+    def display_amount(self, obj):
+        return money(obj.amount, obj.currency)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "amount" and field:
+            field.help_text = "In the smallest unit of the currency: 300 is $3.00 in USD, and ¥300 in JPY."
+        return field
+
 
 class ProviderConfigInline(admin.TabularInline):
     model = ProviderConfig
@@ -108,15 +124,15 @@ class APIKeyAdmin(admin.ModelAdmin):
     readonly_fields = ("prefix", "key_hash", "last_used_at", "created_at", "updated_at")
 
 
-class PaymentAttemptInline(admin.TabularInline):
+class PaymentAttemptInline(MoneyAdminMixin, admin.TabularInline):
     model = PaymentAttempt
     extra = 0
     readonly_fields = ("created_at", "updated_at")
 
 
 @admin.register(PaymentIntent)
-class PaymentIntentAdmin(admin.ModelAdmin):
-    list_display = ("public_id", "merchant", "status", "amount", "currency", "environment", "created_at")
+class PaymentIntentAdmin(MoneyAdminMixin, admin.ModelAdmin):
+    list_display = ("public_id", "merchant", "status", "display_amount", "currency", "environment", "created_at")
     list_filter = ("status", "currency", "environment")
     search_fields = ("public_id", "description", "reference", "merchant__name")
     readonly_fields = ("public_id", "client_secret", "created_at", "updated_at")
@@ -124,7 +140,7 @@ class PaymentIntentAdmin(admin.ModelAdmin):
 
 
 @admin.register(PaymentAttempt)
-class PaymentAttemptAdmin(admin.ModelAdmin):
+class PaymentAttemptAdmin(MoneyAdminMixin, admin.ModelAdmin):
     list_display = ("intent", "method", "provider", "status", "created_at")
     list_filter = ("method", "provider", "status")
     search_fields = ("intent__public_id", "provider_reference")
@@ -149,7 +165,7 @@ class ProviderCustomerReferenceAdmin(admin.ModelAdmin):
 
 
 @admin.register(SubscriptionReference)
-class SubscriptionReferenceAdmin(admin.ModelAdmin):
+class SubscriptionReferenceAdmin(MoneyAdminMixin, admin.ModelAdmin):
     list_display = ("merchant", "customer", "provider", "plan_name", "status", "current_period_end")
     list_filter = ("provider", "status")
     search_fields = ("merchant__name", "customer__email", "provider_reference", "plan_name")
@@ -169,15 +185,15 @@ class CryptoInvoiceAdmin(admin.ModelAdmin):
 
 
 @admin.register(Refund)
-class RefundAdmin(admin.ModelAdmin):
-    list_display = ("public_id", "payment_intent", "amount", "currency", "status", "provider", "created_at")
+class RefundAdmin(MoneyAdminMixin, admin.ModelAdmin):
+    list_display = ("public_id", "payment_intent", "display_amount", "currency", "status", "provider", "created_at")
     list_filter = ("status", "currency", "provider")
     search_fields = ("public_id", "payment_intent__public_id", "provider_refund_id")
 
 
 @admin.register(Dispute)
-class DisputeAdmin(admin.ModelAdmin):
-    list_display = ("payment_intent", "provider", "reason", "amount", "currency", "status", "evidence_due_at")
+class DisputeAdmin(MoneyAdminMixin, admin.ModelAdmin):
+    list_display = ("payment_intent", "provider", "reason", "display_amount", "currency", "status", "evidence_due_at")
     list_filter = ("status", "provider", "currency")
     search_fields = ("payment_intent__public_id", "provider_dispute_id", "reason")
 
@@ -190,7 +206,7 @@ class AbuseAlertAdmin(admin.ModelAdmin):
     readonly_fields = ("merchant", "environment", "rule_code", "request_ip_hash", "summary", "counters", "restricted_until", "created_at", "updated_at")
 
 
-class LedgerEntryInline(admin.TabularInline):
+class LedgerEntryInline(MoneyAdminMixin, admin.TabularInline):
     model = LedgerEntry
     extra = 0
 
@@ -256,8 +272,8 @@ class AuditLogAdmin(admin.ModelAdmin):
 
 
 @admin.register(PaymentLink)
-class PaymentLinkAdmin(admin.ModelAdmin):
-    list_display = ("merchant", "token", "amount", "currency", "is_active", "expires_at")
+class PaymentLinkAdmin(MoneyAdminMixin, admin.ModelAdmin):
+    list_display = ("merchant", "token", "display_amount", "currency", "is_active", "expires_at")
     list_filter = ("currency", "is_active")
     search_fields = ("merchant__name", "token", "description")
 

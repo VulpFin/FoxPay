@@ -8,6 +8,7 @@ from django.db import models
 from django.utils import timezone
 
 from .security import decrypt_secret, encrypt_secret
+from .templatetags.foxpay_money import money
 
 
 def generate_id(prefix):
@@ -516,7 +517,7 @@ class PaymentIntent(TimeStampedModel):
         ]
 
     def __str__(self):
-        return f"{self.public_id} {self.currency} {self.amount}"
+        return f"{self.public_id} {money(self.amount, self.currency)}"
 
     def mark_succeeded(self):
         self.status = self.STATUS_SUCCEEDED

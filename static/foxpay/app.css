@@ -660,3 +660,5 @@ th {
 }
 .one-time-secret { display: grid; gap: 8px; }
 .one-time-secret code { display: block; overflow-wrap: anywhere; user-select: all; }
+.refund-amount { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.refund-amount input { width: 110px; }
